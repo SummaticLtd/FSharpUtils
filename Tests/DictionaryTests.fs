@@ -28,6 +28,14 @@ let DictionaryTestList =
             d.["a"] <- 1
             Assert.Equal(ValueSome 1, d |> ConcurrentDictionary.tryFind "a")
             Assert.Equal(ValueNone, d |> ConcurrentDictionary.tryFind "b"))
+        Test.Sync("the interface lookup reports presence", fun () ->
+            let d = dict [ "a", 1 ]
+            Assert.Equal(ValueSome 1, d |> IDictionary.tryFind "a")
+            Assert.Equal(ValueNone, d |> IDictionary.tryFind "b"))
+        Test.Sync("the Map lookup reports presence", fun () ->
+            let m = Map.ofArray [| "a", 1 |]
+            Assert.Equal(ValueSome 1, m |> Map.tryFindV "a")
+            Assert.Equal(ValueNone, m |> Map.tryFindV "b"))
         Test.Sync("tryRemove returns what it removes, once", fun () ->
             let d = ConcurrentDictionary<string, int>()
             d.["a"] <- 1
