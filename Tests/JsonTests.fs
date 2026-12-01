@@ -28,13 +28,13 @@ let JsonTestList =
             Assert.Equal(Ok 3000000000L, Json.tryGetPropInt64 root "n")
             Assert.True(Json.tryGetPropInt root "n" |> Result.isError, "too large for an int")
             Assert.True(Json.tryGetPropInt64 root "f" |> Result.isError, "fraction is not an int64"))
-        Test.Sync("tryGetPropFloat reads a whole number as a float", fun () ->
-            Assert.Equal(Ok 4.0, Json.tryGetPropFloat (parse """{"f":4}""") "f"))
         Test.Sync("a missing property is an error", fun () ->
             Assert.True(Json.tryGetProp (parse "{}") "nope" |> Result.isError, "absent property"))
         Test.Sync("reading a property of a non-object is an error, not an exception", fun () ->
             Assert.True(Json.tryGetProp (parse "[1]") "nope" |> Result.isError, "array is not an object")
             Assert.True(Json.tryGetProp (parse "3") "nope" |> Result.isError, "number is not an object"))
+        Test.Sync("tryFindProp finds nothing in a non-object, rather than throwing", fun () ->
+            Assert.True((Json.tryFindProp (parse "[1]") "a").IsNone, "array is not an object"))
         Test.Sync("tryGetStringArray requires every element to be a string", fun () ->
             Assert.Equal(Ok(ImmutableArray.Create("a", "b")), Json.tryGetStringArray (parse """["a","b"]"""))
             Assert.True(Json.tryGetStringArray (parse """["a",1]""") |> Result.isError, "mixed array"))

@@ -8,6 +8,10 @@ module Parse =
     let toInt(s:string) = match Int32.TryParse s with (true, r) -> ValueSome r | _ -> ValueNone
     let toIntSpan(s:ReadOnlySpan<char>) = match Int32.TryParse s with (true, r) -> ValueSome r | _ -> ValueNone
     let toInt16(s:string) = match Int16.TryParse s with (true, r) -> ValueSome r | _ -> ValueNone
+    let toInt64(s:string) = match Int64.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with (true, r) -> ValueSome r | _ -> ValueNone
+    let toUInt64(s:string) = match UInt64.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with (true, r) -> ValueSome r | _ -> ValueNone
+    /// Parses a date written in exactly the given format, such as "yyyy-MM-dd".
+    let toDateOnlyExact(s:string, format:string) = match DateOnly.TryParseExact(s, format, Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None) with (true, r) -> ValueSome r | _ -> ValueNone
     let toGuid(s:string) = match Guid.TryParse s with (true, r) -> ValueSome r | _ -> ValueNone
     let toAbsoluteUri(s:string) = match Uri.TryCreate(s, UriKind.Absolute) with (true, NonNull r) -> ValueSome r | _ -> ValueNone
     let toFloat(s:string) = match System.Double.TryParse(s, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture) with (true, r) -> ValueSome r | _ -> ValueNone

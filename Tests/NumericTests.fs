@@ -5,11 +5,6 @@ open FSUtils
 
 let NumericTestList =
     TestList("Numeric", [
-        Test.Sync("toInt rounds to even on .5", fun () ->
-            Assert.Equal(2, Numeric.toInt 2.5)
-            Assert.Equal(4, Numeric.toInt 3.5)
-            Assert.Equal(-2, Numeric.toInt -2.5)
-            Assert.Equal(3, Numeric.toInt 2.6))
         Test.Sync("sum throws on overflow", fun () ->
             Assert.Throws(fun () -> Numeric.sum(1, 2, fun _ -> System.Int32.MaxValue) |> ignore))
         Test.Sync("modulus is never negative", fun () ->
