@@ -27,6 +27,13 @@ module Json =
             match je.TryGetProperty(prop) with
             | true, value -> Ok value
             | _ -> Error ("Property '" + prop + "' not found")
+    /// ValueSome the property if je is an object which has it, else ValueNone: for optional properties.
+    let tryFindProp (je: JsonElement) (prop: string) =
+        if je.ValueKind <> JsonValueKind.Object then ValueNone
+        else
+            match je.TryGetProperty(prop) with
+            | true, value -> ValueSome value
+            | _ -> ValueNone
     /// Try to get a property as a string from a JsonElement
     let tryGetPropStr (je: JsonElement) (prop: string) =
         tryGetProp je prop

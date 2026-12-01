@@ -35,6 +35,10 @@ let JsonTestList =
         Test.Sync("reading a property of a non-object is an error, not an exception", fun () ->
             Assert.True(Json.tryGetProp (parse "[1]") "nope" |> Result.isError, "array is not an object")
             Assert.True(Json.tryGetProp (parse "3") "nope" |> Result.isError, "number is not an object"))
+        Test.Sync("tryFindProp finds a property, and nothing on its absence or a non-object", fun () ->
+            Assert.Equal(ValueSome 1, Json.tryFindProp (parse """{"a":1}""") "a" |> ValueOption.map(fun e -> e.GetInt32()))
+            Assert.True((Json.tryFindProp (parse "{}") "a").IsNone, "absent property")
+            Assert.True((Json.tryFindProp (parse "[1]") "a").IsNone, "array is not an object"))
         Test.Sync("tryGetStringArray requires every element to be a string", fun () ->
             Assert.Equal(Ok(ImmutableArray.Create("a", "b")), Json.tryGetStringArray (parse """["a","b"]"""))
             Assert.True(Json.tryGetStringArray (parse """["a",1]""") |> Result.isError, "mixed array"))
