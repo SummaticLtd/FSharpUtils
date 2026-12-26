@@ -22,6 +22,7 @@ let testFolders = [
         Tests.ToStrTests.ToStrTestList
         Tests.DisposableTests.DisposableTestList
         Tests.SignalTests.SignalTestList
+        Tests.SettingsFileTests.SettingsFileTestList
     ])
 ]
 

@@ -1,0 +1,44 @@
+﻿module Tests.SettingsFileTests
+
+open System
+open System.Collections.Immutable
+open System.IO
+open SimpleTests
+open FSUtils
+
+let private withPath(test: string -> unit) =
+    let folder = Path.Combine(Path.GetTempPath(), "FSUtilsTests", Guid.NewGuid().ToString())
+    try test(Path.Combine(folder, "settings.json"))
+    finally if Directory.Exists folder then Directory.Delete(folder, true)
+
+let private write(path: string, text: string) =
+    Directory.CreateDirectory(nonNull(Path.GetDirectoryName path)) |> ignore
+    File.WriteAllText(path, text)
+
+let SettingsFileTestList =
+    TestList("SettingsFile", [
+        Test.Sync("settings share a file, which keeps the keys it isn't asked for", fun () ->
+            withPath(fun path ->
+                write(path, """{"other":1}""")
+                let file = SettingsFile path
+                file.Flag("flag", false).Set true
+                file.Strings("strings", ImmutableArray.Empty).Set(ImmutableArray.Create("a", "b"))
+                let reopened = SettingsFile path
+                Assert.Equal(true, reopened.Flag("flag", false).Value)
+                Assert.CollectionEqual([ "a"; "b" ], reopened.Strings("strings", ImmutableArray.Empty).Value)
+                Assert.Equal(Ok 1, Json.tryGetPropInt (Json.tryParse(File.ReadAllText path) |> Result.OkValue) "other")))
+        Test.Sync("what can't be read starts at its initial value, and can be set", fun () ->
+            for text in [ "{"; "[]"; """{"flag":"x"}""" ] do
+                withPath(fun path ->
+                    write(path, text)
+                    let flag = SettingsFile(path).Flag("flag", true)
+                    Assert.Equal(true, flag.Value)
+                    flag.Set false
+                    Assert.Equal(false, SettingsFile(path).Flag("flag", true).Value)))
+        Test.Sync("a setting that can't be saved still changes", fun () ->
+            withPath(fun path ->
+                Directory.CreateDirectory path |> ignore
+                let flag = SettingsFile(path).Flag("flag", false)
+                flag.Set true
+                Assert.Equal(true, flag.Value)))
+    ])

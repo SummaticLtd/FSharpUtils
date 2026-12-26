@@ -25,6 +25,7 @@
     <Compile Include="ToStrTests.fs" />
     <Compile Include="DisposableTests.fs" />
     <Compile Include="SignalTests.fs" />
+    <Compile Include="SettingsFileTests.fs" />
     <Compile Include="EntryPoint.fs" />
   </ItemGroup>
 
