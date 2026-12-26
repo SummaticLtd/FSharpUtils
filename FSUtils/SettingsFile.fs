@@ -23,19 +23,20 @@ type Saved<'a when 'a: equality> internal (initial: 'a, save: 'a -> unit) =
 [<Sealed>]
 type SettingsFile(path: string) =
     let root =
-        let text =
-            try
-                if Path.Exists path then File.ReadAllText path else "{}"
-            with e ->
-                Log.Exception(e, "Failed to read the settings file.", path)
-                "{}"
+        let empty = JsonElement.Parse "{}"
         let invalid(problem: string) =
             Log.Error("The settings file is invalid.", problem + ": " + path)
-            Json.tryParse "{}" |> Result.OkValue
-        match Json.tryParse text with
-        | Ok root when root.ValueKind = JsonValueKind.Object -> root
-        | Ok _ -> invalid "Not a JSON object"
-        | Error message -> invalid message
+            empty
+        try
+            if Path.Exists path then
+                match Json.tryParse(File.ReadAllText path) with
+                | Ok root when root.ValueKind = JsonValueKind.Object -> root
+                | Ok _ -> invalid "Not a JSON object"
+                | Error message -> invalid message
+            else empty
+        with e ->
+            Log.Exception(e, "Failed to read the settings file.", path)
+            empty
     let json = nonNull(JsonObject.Create root)
 
     let write() =
