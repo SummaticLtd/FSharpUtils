@@ -35,6 +35,15 @@ let SettingsFileTestList =
                     Assert.Equal(true, flag.Value)
                     flag.Set false
                     Assert.Equal(false, SettingsFile(path).Flag("flag", true).Value)))
+        Test.Sync("saving keeps an unreadable file beside the new one", fun () ->
+            for text in [ "{"; "[]" ] do
+                withPath(fun path ->
+                    write(path, text)
+                    let flag = SettingsFile(path).Flag("flag", false)
+                    flag.Set true
+                    flag.Set false
+                    Assert.Equal(text, File.ReadAllText(path + ".unreadable"))
+                    Assert.Equal("""{"flag":false}""", File.ReadAllText(path).Replace(" ", "").ReplaceLineEndings(""))))
         Test.Sync("a file that can't be read is logged with the reason, and an absent one is not", fun () ->
             let logged(path: string) = DisposableTests.logged(fun () -> SettingsFile path |> ignore)
             withPath(fun path ->
