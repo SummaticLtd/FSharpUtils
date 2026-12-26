@@ -35,6 +35,16 @@ let SettingsFileTestList =
                     Assert.Equal(true, flag.Value)
                     flag.Set false
                     Assert.Equal(false, SettingsFile(path).Flag("flag", true).Value)))
+        Test.Sync("a file that can't be read is logged with the reason, and an absent one is not", fun () ->
+            let logged(path: string) = DisposableTests.logged(fun () -> SettingsFile path |> ignore)
+            withPath(fun path ->
+                Assert.CollectionEqual([], logged path)
+                for text, reason in [ "{", "Invalid JSON format"; "[]", "Not a JSON object" ] do
+                    write(path, text)
+                    Assert.CollectionEqual([ $"The settings file is invalid. {reason}: {path}" ], logged path))
+            withPath(fun path ->
+                Directory.CreateDirectory path |> ignore
+                Assert.CollectionEqual([ $"Failed to read the settings file. {path}" ], logged path)))
         Test.Sync("a setting that can't be saved still changes", fun () ->
             withPath(fun path ->
                 Directory.CreateDirectory path |> ignore

@@ -20,7 +20,7 @@ let private capturing = CapturingLogger()
 do Log.Set capturing
 
 /// Returns what f logged.
-let private logged(f: unit -> unit) =
+let logged(f: unit -> unit) =
     let alreadyLogged = capturing.Errors.Count
     f()
     List.ofSeq(Seq.skip alreadyLogged capturing.Errors)
