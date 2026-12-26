@@ -89,6 +89,12 @@ module Json =
             let mutable v = 0
             if el.TryGetInt32(&v) then Ok v else Error "Not a valid integer"
         else Error "Not a number"
+    /// Try to get a JsonElement as a bool.
+    let tryGetBool(el: JsonElement) : Result<bool, string> =
+        match el.ValueKind with
+        | JsonValueKind.True -> Ok true
+        | JsonValueKind.False -> Ok false
+        | _ -> Error "Not a bool"
     /// Try to get a JsonElement as a string.
     let tryGetString(el: JsonElement) : Result<string, string> =
         if el.ValueKind = JsonValueKind.String then el.GetString() |> nonNull |> Ok else Error "Not a string"
