@@ -23,21 +23,23 @@ type Saved<'a when 'a: equality> internal (initial: 'a, save: 'a -> unit) =
 [<Sealed>]
 type SettingsFile(path: string) =
     let root =
-        let empty = JsonElement.Parse "{}"
         let invalid(problem: string) =
             Log.Error("The settings file is invalid.", problem + ": " + path)
-            empty
+            ValueNone
         try
             if Path.Exists path then
                 match Json.tryParse(File.ReadAllText path) with
-                | Ok root when root.ValueKind = JsonValueKind.Object -> root
+                | Ok root when root.ValueKind = JsonValueKind.Object -> ValueSome root
                 | Ok _ -> invalid "Not a JSON object"
                 | Error message -> invalid message
-            else empty
+            else ValueNone
         with e ->
             Log.Exception(e, "Failed to read the settings file.", path)
-            empty
-    let json = nonNull(JsonObject.Create root)
+            ValueNone
+    let json =
+        match root with
+        | ValueSome root -> nonNull(JsonObject.Create root)
+        | ValueNone -> JsonObject()
 
     let write() =
         Directory.CreateDirectory(nonNull(Path.GetDirectoryName(Path.GetFullPath path))) |> ignore
@@ -46,14 +48,15 @@ type SettingsFile(path: string) =
         File.WriteAllText(written, json.ToJsonString(JsonSerializerOptions(WriteIndented = true)))
         File.Move(written, path, true)
 
-    let saved(key: string, read: JsonElement -> string -> Result<'a, string>, toNode: 'a -> JsonNode, initial: 'a) =
+    let saved(key: string, read: JsonElement -> Result<'a, string>, toNode: 'a -> JsonNode, initial: 'a) =
         let start =
-            if (Json.tryFindProp root key).IsNone then initial
-            else
-                match read root key with
+            match root |> ValueOption.bind(fun root -> Json.tryFindProp root key) with
+            | ValueNone -> initial
+            | ValueSome value ->
+                match read value with
                 | Ok v -> v
                 | Error message ->
-                    Log.Error("Failed to read a setting.", message)
+                    Log.Error("Failed to read a setting.", key + ": " + message)
                     initial
         let save(v: 'a) =
             try
@@ -66,11 +69,7 @@ type SettingsFile(path: string) =
     static member InLocalAppData(app: string) =
         SettingsFile(Path.Combine(Environment.GetFolderPath Environment.SpecialFolder.LocalApplicationData, app, "settings.json"))
 
-    member _.Flag(key: string, initial: bool) = saved(key, Json.tryGetPropBool, JsonNode.bool, initial)
+    member _.Flag(key: string, initial: bool) = saved(key, Json.tryGetBool, JsonNode.bool, initial)
 
     member _.Strings(key: string, initial: ImmutableArray<string>) =
-        saved(
-            key,
-            (fun root key -> Json.tryGetProp root key |> Result.bind Json.tryGetStringArray),
-            (fun v -> JsonNode.arr(v |> Seq.map JsonNode.str)),
-            initial)
+        saved(key, Json.tryGetStringArray, (fun v -> JsonNode.arr(v |> Seq.map JsonNode.str)), initial)
