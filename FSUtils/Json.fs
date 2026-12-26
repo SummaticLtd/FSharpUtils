@@ -114,6 +114,11 @@ module JsonNode =
         if node.GetValueKind() = System.Text.Json.JsonValueKind.String then ValueSome(node.ToString()) else ValueNone
     let tryAsArray (node:Nodes.JsonNode) =
         if node.GetValueKind() = System.Text.Json.JsonValueKind.Array then ValueSome(node.AsArray().ToImmutableArray()) else ValueNone
+    let tryAsBool (node:Nodes.JsonNode) =
+        match node.GetValueKind() with
+        | JsonValueKind.True -> ValueSome true
+        | JsonValueKind.False -> ValueSome false
+        | _ -> ValueNone
 
     let jobj(props: list<string * Nodes.JsonNode>) : Nodes.JsonNode =
         let o = Nodes.JsonObject()
