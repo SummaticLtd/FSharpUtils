@@ -24,10 +24,9 @@ type Saved<'a when 'a: equality> internal (initial: 'a, save: 'a -> unit) =
 type SettingsFile(path: string) =
     let root =
         let text =
-            try File.ReadAllText path
-            with
-            | :? FileNotFoundException | :? DirectoryNotFoundException -> "{}"
-            | e ->
+            try
+                if Path.Exists path then File.ReadAllText path else "{}"
+            with e ->
                 Log.Exception(e, "Failed to read the settings file.", path)
                 "{}"
         let invalid(problem: string) =
