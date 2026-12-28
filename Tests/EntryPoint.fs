@@ -12,6 +12,7 @@ let testFolders = [
         Tests.ImmArrayTests.ImmArrayTestList
         Tests.ImmA2DTests.ImmA2DTestList
         Tests.ParseTests.ParseTestList
+        Tests.EmailTests.EmailTestList
         Tests.MeasureTests.MeasureTestList
         Tests.NumericTests.NumericTestList
         Tests.InstantTests.InstantTestList
