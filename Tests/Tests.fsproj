@@ -15,6 +15,7 @@
     <Compile Include="ImmArrayTests.fs" />
     <Compile Include="ImmA2DTests.fs" />
     <Compile Include="ParseTests.fs" />
+    <Compile Include="EmailTests.fs" />
     <Compile Include="MeasureTests.fs" />
     <Compile Include="NumericTests.fs" />
     <Compile Include="InstantTests.fs" />
