@@ -34,7 +34,7 @@ Everything here is allocation-conscious, trimming-friendly and AOT-friendly: no 
 
 ## Requirements
 
-.NET 10. The library is built with F# nullable reference types enabled, but consumers need not enable them.
+.NET 10, with nullable reference types enabled (`<Nullable>enable</Nullable>`).
 
 ## Notes
 
