@@ -21,7 +21,7 @@ let EmailTestList =
             for address in [ "a@example.com"; "o'neil@example.ac.uk"; "a+tag@example.com"; "a_b-c@my-school.example.com" ] do
                 Assert.True(isValid address, address))
         Test.Sync("rejects the rest", fun () ->
-            for address in [ ""; " "; "ada"; "ada@"; "@example.com"; "ada@example"; "a da@example.com"; "a@example.com, b@example.com"; "Ada <a@example.com>" ] do
+            for address in [ ""; " "; "ada"; "ada@"; "@example.com"; "ada@example"; "a da@example.com"; "a@example.com, b@example.com"; "Ada <a@example.com>"; "\u212Aelvin@example.com" ] do
                 Assert.True(not(isValid address), address))
         Test.Sync("CreateChecked throws on an invalid address", fun () ->
             Assert.Throws(fun () -> Email.CreateChecked "ada" |> ignore))

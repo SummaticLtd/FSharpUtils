@@ -9,8 +9,8 @@ type Email private (address:string) =
     /// The part after the @
     member _.Domain = address.Substring(address.LastIndexOf('@') + 1)
     static member TryCreate(address:string) : Result<Email, string> =
-        let normalized = address.Trim().ToLowerInvariant()
-        if EmailValidation.EmailValidator.Validate(normalized) then Ok(Email(normalized))
+        let trimmed = address.Trim()
+        if EmailValidation.EmailValidator.Validate(trimmed) then Ok(Email(trimmed.ToLowerInvariant()))
         else Error("\"" + address + "\" is not a valid email address.")
     /// For addresses from a source required to hold only valid ones, such as literals. Throws if invalid.
     static member CreateChecked(address:string) : Email =
