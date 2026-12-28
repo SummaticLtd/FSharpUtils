@@ -1,6 +1,7 @@
 ﻿namespace FSUtils
 
 open System
+open System.Runtime.InteropServices
 open System.Threading.Tasks
 open System.Collections.Immutable
 
@@ -38,15 +39,15 @@ module Result =
             Error(ErrorValue r)
     /// Returns Ok(the Ok values of the mapped list) if all outputs are Ok, else the first Error. Short-circuits if an Error is encountered.
     let ofImmArrayMap<'a, 'Ok, 'Error> (f: 'a -> Result<'Ok, 'Error>) (l:ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<'Ok>(l.Length)
+        let items = Array.zeroCreate<'Ok> l.Length
         let mutable errorEncountered = ValueNone: 'Error voption
         for i = 0 to l.Length - 1 do
             if errorEncountered.IsNone then
                 match f l.[i] with
-                | Ok x -> b.Add x
+                | Ok x -> items.[i] <- x
                 | Error e -> errorEncountered <- ValueSome e
         match errorEncountered with
-        | ValueNone -> Ok(b.MoveToImmutable())
+        | ValueNone -> Ok(ImmutableCollectionsMarshal.AsImmutableArray items)
         | ValueSome e -> Error e
     let rec ofListMap<'a, 'Ok, 'Error> (f: 'a -> Result<'Ok, 'Error>) (l: 'a list) =
         match l with
@@ -100,7 +101,7 @@ module Task =
             for i = 0 to tasks.Length - 1 do
                 let! result = tasks.[i]()
                 results.[i] <- result
-            return results.ToImmutableArray()
+            return ImmutableCollectionsMarshal.AsImmutableArray results
         }
     let sequentialDo(tasks: ImmutableArray<unit -> Task<unit>>) =
         task {
@@ -124,14 +125,14 @@ module ValueOption =
         else ValueNone
     /// Returns ValueSome(the values of the mapped immarray) if all outputs are ValueSome, else ValueNone. Short-circuits if ValueNone is encountered.
     let ofImmArrayMap<'a, 'b> (f: 'a -> 'b voption) (l:ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<'b>(l.Length)
+        let items = Array.zeroCreate<'b> l.Length
         let mutable noneEncountered = false
         for i = 0 to l.Length - 1 do
             if not noneEncountered then
                 match f l.[i] with
-                | ValueSome x -> b.Add x
+                | ValueSome x -> items.[i] <- x
                 | ValueNone -> noneEncountered <- true
-        if noneEncountered then ValueNone else ValueSome(b.MoveToImmutable())
+        if noneEncountered then ValueNone else ValueSome(ImmutableCollectionsMarshal.AsImmutableArray items)
     let toImmArray<'a>(opt: 'a voption) =
         match opt with
         | ValueSome x -> ImmArray.singleton x

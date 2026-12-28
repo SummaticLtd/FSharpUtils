@@ -4,39 +4,46 @@ open System
 open System.Collections.Generic
 open System.Collections.Immutable
 open System.Linq
+open System.Runtime.InteropServices
 
 module ImmArray =
+    let inline init<'a> (count:int) ([<InlineIfLambda>] f:int -> 'a) =
+        if count = 0 then ImmutableArray<'a>.Empty
+        else
+            let items = Array.zeroCreate<'a> count
+            for i = 0 to count - 1 do
+                items.[i] <- f i
+            ImmutableCollectionsMarshal.AsImmutableArray items
     let inline mapFromIROC<'a, 'b> ([<InlineIfLambda>] f:'a -> 'b) (l:IReadOnlyCollection<'a>) =
         let builder = ImmutableArray.CreateBuilder<'b>(l.Count)
         for x in l do
             builder.Add(f x)
         builder.MoveToImmutable()
     let inline map<'a, 'b> ([<InlineIfLambda>] f:'a -> 'b) (arr:ImmutableArray<'a>) =
-        let builder = ImmutableArray.CreateBuilder<'b>(arr.Length)
-        for i = 0 to arr.Length - 1 do
-            builder.Add(f(arr.[i]))
-        builder.MoveToImmutable()
+        init arr.Length (fun i -> f arr.[i])
     let inline mapi<'a, 'b> ([<InlineIfLambda>] f: int -> 'a -> 'b) (arr:ImmutableArray<'a>) =
-        let builder = ImmutableArray.CreateBuilder<'b>(arr.Length)
-        for i = 0 to arr.Length - 1 do
-            builder.Add(f i (arr.[i]))
-        builder.MoveToImmutable()
+        init arr.Length (fun i -> f i arr.[i])
     let inline chooseV<'a, 'b> ([<InlineIfLambda>] f:'a -> 'b voption) (arr: ImmutableArray<'a>) =
-        let builder = ImmutableArray.CreateBuilder<'b>(arr.Length)
+        let items = Array.zeroCreate<'b> arr.Length
+        let mutable count = 0
         for i = 0 to arr.Length - 1 do
-            f(arr.[i]) |> ValueOption.iter builder.Add
-        builder.ToImmutable()
+            match f arr.[i] with
+            | ValueSome x ->
+                items.[count] <- x
+                count <- count + 1
+            | ValueNone -> ()
+        if count = items.Length then ImmutableCollectionsMarshal.AsImmutableArray items
+        else ImmutableArray.Create(items, 0, count)
     let inline concat<'a>(s:IReadOnlyCollection<ImmutableArray<'a>>) =
-        let count = s |> Seq.sumBy (fun ia -> ia.Length)
-        let builder = ImmutableArray.CreateBuilder<'a>(count)
+        let mutable count = 0
         for ia in s do
-            builder.AddRange(ia)
-        builder.MoveToImmutable()
-    let inline init<'a> (count:int) ([<InlineIfLambda>] f:int -> 'a) =
-        let b = ImmutableArray.CreateBuilder<'a>(count)
-        for i = 0 to count-1 do
-            b.Add(f i)
-        b.MoveToImmutable()
+            count <- count + ia.Length
+        let items = Array.zeroCreate<'a> count
+        let mutable offset = 0
+        for ia in s do
+            ia.CopyTo(items, offset)
+            offset <- offset + ia.Length
+        ImmutableCollectionsMarshal.AsImmutableArray items
     let inline create<'a> (n:int) (v:'a) =
         init n (fun _ -> v)
     let inline iter<'a> ([<InlineIfLambda>] f:'a -> unit) (arr:ImmutableArray<'a>) =
@@ -49,9 +56,7 @@ module ImmArray =
         for i = 0 to arr.Length - 1 do
             f i (arr.[i])
     let indexed<'a>(arr:ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<struct(int * 'a)>(arr.Length)
-        arr |> iteri (fun i x -> b.Add(i, x))
-        b.MoveToImmutable()
+        init arr.Length (fun i -> struct(i, arr.[i]))
     let singleton<'a>(x:'a) = ImmutableArray.Create(x)
     let empty<'a> = ImmutableArray.Create<'a>()
     let inline exists<'a> ([<InlineIfLambda>] f:'a -> bool) (ia:ImmutableArray<'a>) =
@@ -86,10 +91,15 @@ module ImmArray =
         if ia1.Length <> ia2.Length then failwith "the immutable arrays are of different lengths"
         else init ia1.Length (fun i -> f i (ia1.[i]) (ia2.[i]))
     let inline filter<'a> ([<InlineIfLambda>] f:'a->bool) (ia:ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<'a>(ia.Length)
-        for x in ia do
-            if f x then b.Add x
-        b.ToImmutable()
+        let items = Array.zeroCreate<'a> ia.Length
+        let mutable count = 0
+        for i = 0 to ia.Length - 1 do
+            let x = ia.[i]
+            if f x then
+                items.[count] <- x
+                count <- count + 1
+        if count = items.Length then ia
+        else ImmutableArray.Create(items, 0, count)
     let sortBy<'a, 'Key when 'Key:>IComparable<'Key>> (p:'a->'Key) (ia:ImmutableArray<'a>) =
         let comparer = Comparison<'a>(fun x y -> (p x:>IComparable<'Key>).CompareTo(p y))
         ia.Sort(comparer)
@@ -112,17 +122,25 @@ module ImmArray =
         if ia.Length = 0 then ValueNone
         else ValueSome(ia.[0])
     let toArray<'a> (ia:ImmutableArray<'a>) =
-        Array.init ia.Length (fun i -> ia.[i])
+        let items = Array.zeroCreate<'a> ia.Length
+        ia.CopyTo items
+        items
     /// Returns an array for which the function evaluates to true, and an array for which the function evaluates to false
     let inline partition<'a> ([<InlineIfLambda>] f:'a -> bool) (ia:ImmutableArray<'a>) =
-        let bTrue = ImmutableArray.CreateBuilder<'a>(ia.Length)
-        let bFalse = ImmutableArray.CreateBuilder<'a>(ia.Length)
-        for x in ia do
-            if f x then bTrue.Add x else bFalse.Add x
-        bTrue.ToImmutable(), bFalse.ToImmutable()
+        // Trues fill from the front, falses from the back in reverse.
+        let items = Array.zeroCreate<'a> ia.Length
+        let mutable trues = 0
+        for i = 0 to ia.Length - 1 do
+            let x = ia.[i]
+            if f x then
+                items.[trues] <- x
+                trues <- trues + 1
+            else items.[items.Length - 1 - (i - trues)] <- x
+        ImmutableArray.Create(items, 0, trues), init (items.Length - trues) (fun i -> items.[items.Length - 1 - i])
     let inline groupBy<'a,'Key when 'Key:equality> ([<InlineIfLambda>] f:'a -> 'Key) (ia:ImmutableArray<'a>) =
-        Array.groupBy f (ia |> toArray) |> Array.map (fun (k, x) -> (k, x.ToImmutableArray()))
-        |> ImmutableArray.ToImmutableArray
+        Array.groupBy f (nonNull(ImmutableCollectionsMarshal.AsArray ia))
+        |> Array.map (fun (k, x) -> (k, ImmutableCollectionsMarshal.AsImmutableArray x))
+        |> ImmutableCollectionsMarshal.AsImmutableArray
     /// <summary>Applies a key-generating function to each element of an immarray and returns an immarray yielding unique
     /// keys and their number of occurrences in the original array.</summary>
     /// <remarks>This is an O(n) operation, where n is the length of the immarray.</remarks>
@@ -135,15 +153,14 @@ module ImmArray =
                 dict.[key] <- prev + 1
             else
                 dict.[key] <- 1
-        let b = ImmutableArray.CreateBuilder<'Key * int>(dict.Count)
+        let items = Array.zeroCreate<'Key * int> dict.Count
+        let mutable i = 0
         for group in dict do
-            b.Add(group.Key, group.Value)
-        b.MoveToImmutable()
+            items.[i] <- (group.Key, group.Value)
+            i <- i + 1
+        ImmutableCollectionsMarshal.AsImmutableArray items
     let rev<'a> (ia:ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<'a>(ia.Length)
-        for i = ia.Length - 1 downto 0 do
-            b.Add(ia.[i])
-        b.MoveToImmutable()
+        init ia.Length (fun i -> ia.[ia.Length - 1 - i])
     let inline takeWhile<'a> ([<InlineIfLambda>] f:'a -> bool) (ia:ImmutableArray<'a>) =
         let mutable count = 0
         while count < ia.Length && f ia.[count] do
@@ -154,13 +171,13 @@ module ImmArray =
         let count' = min count ia.Length
         ia.Range(0, count' - 1)
     let distinct<'a when 'a:equality> (ia:ImmutableArray<'a>) =
-        (ia |> toArray |> Array.distinct).ToImmutableArray()
+        nonNull(ImmutableCollectionsMarshal.AsArray ia) |> Array.distinct |> ImmutableCollectionsMarshal.AsImmutableArray
     /// Returns distinct items, ignoring the object's overridden GetHashCode and Equals implementation.
     /// This is equivalent to creating a set by true reference equality.
     let distinctPhysical<'a when 'a: not struct> (ia:ImmutableArray<'a>) =
         (Seq.distinctPhysical ia).ToImmutableArray()
     let inline distinctBy<'a,'Key when 'Key:equality> ([<InlineIfLambda>] projection:'a -> 'Key) (ia:ImmutableArray<'a>) =
-        (ia |> toArray |> Array.distinctBy projection).ToImmutableArray()
+        nonNull(ImmutableCollectionsMarshal.AsArray ia) |> Array.distinctBy projection |> ImmutableCollectionsMarshal.AsImmutableArray
     let tryItem<'a> (index:int) (ia:ImmutableArray<'a>) =
         if 0 <= index && index < ia.Length
         then ValueSome(ia.[index])
@@ -198,10 +215,18 @@ module ImmArray =
                 found <- f(ia.[ind])
         found
     let inline collect<'T, 'U> ([<InlineIfLambda>] mapping: 'T -> ImmutableArray<'U>) (l:IReadOnlyList<'T>) =
-        let b = ImmutableArray.CreateBuilder<'U>()
-        for ind = 0 to l.Count - 1 do
-            b.AddRange(mapping(l.[ind]))
-        b.ToImmutable()
+        let parts = Array.zeroCreate<ImmutableArray<'U>> l.Count
+        let mutable count = 0
+        for i = 0 to parts.Length - 1 do
+            let part = mapping l.[i]
+            parts.[i] <- part
+            count <- count + part.Length
+        let items = Array.zeroCreate<'U> count
+        let mutable offset = 0
+        for i = 0 to parts.Length - 1 do
+            parts.[i].CopyTo(items, offset)
+            offset <- offset + parts.[i].Length
+        ImmutableCollectionsMarshal.AsImmutableArray items
     // https://github.com/dotnet/fsharp/blob/cb106cf3182ff218f0a0e42780815dba94b60013/src/Compiler/Utilities/ImmutableArray.fs
     let fold<'a, 'b> (folder: 'a -> 'b -> 'a) (state: 'a) (arr: ImmutableArray<'b>) =
         let f = OptimizedClosures.FSharpFunc<'a, 'b, 'a>.Adapt (folder)
@@ -213,12 +238,12 @@ module ImmArray =
     let mapFold<'a, 'b, 'c> (folder: 'a -> 'b -> 'c * 'a) (state: 'a) (arr: ImmutableArray<'b>): ImmutableArray<'c> * 'a =
         let f = OptimizedClosures.FSharpFunc<_, _, _>.Adapt (folder)
         let mutable state = state
-        let b = ImmutableArray.CreateBuilder<'c>(arr.Length)
+        let items = Array.zeroCreate<'c> arr.Length
         for i = 0 to arr.Length - 1 do
             let res, newState = f.Invoke(state, arr.[i])
             state <- newState
-            b.Add res
-        b.MoveToImmutable(), state
+            items.[i] <- res
+        ImmutableCollectionsMarshal.AsImmutableArray items, state
     /// Returns the largest output f(x) for x in arr, or minimum, whichever is higher
     let inline maxWithSafe<'a,'b when 'b:comparison> (arr: ImmutableArray<'a>, minimum: 'b, [<InlineIfLambda>] f:'a -> 'b) =
         let mutable m = minimum
@@ -242,10 +267,7 @@ module ImmArray =
                     compare <- (ia1.[i] :> IComparable<'a>).CompareTo(ia2.[i])
             compare
     let prepend<'a>(h: 'a, t: ImmutableArray<'a>) =
-        let b = ImmutableArray.CreateBuilder<'a>(t.Length + 1)
-        b.Add h
-        b.AddRange t
-        b.MoveToImmutable()
+        t.Insert(0, h)
 
     let inline sumBy<'a, 'b when 'b : (static member (+) : 'b * 'b -> 'b)>(ia: ImmutableArray<'a>, zero: 'b, [<InlineIfLambda>] f: 'a -> 'b) =
         let mutable acc = zero

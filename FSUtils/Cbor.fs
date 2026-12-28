@@ -135,11 +135,9 @@ module Cbor =
         σDefinite(w, xs.Length, fun () -> for x in xs do σ(w, x))
     let δImmArray<'a> (δ: CborReader -> 'a) (r: CborReader) : ImmutableArray<'a> =
         let n = readStartDefiniteArray r
-        let b = ImmutableArray.CreateBuilder<'a>(n)
-        for _ in 1 .. n do
-            b.Add(δ r)
+        let xs = ImmArray.init n (fun _ -> δ r)
         r.ReadEndArray()
-        b.MoveToImmutable()
+        xs
 
     let σArrayOf<'a>(w: CborWriter, xs: 'a[], σ: CborWriter * 'a -> unit) =
         σDefinite(w, xs.Length, fun () -> for x in xs do σ(w, x))
@@ -183,10 +181,7 @@ module Cbor =
         // Each element takes at least a byte, so this bounds the allocation by the input size.
         if rows < 0 || cols < 0 || int64 rows * int64 cols > int64 r.BytesRemaining then
             raise(CborContentException("Invalid ImmA2D dimensions " + rows.ToString() + " x " + cols.ToString()))
-        let b = ImmutableArray.CreateBuilder<'a>(rows * cols)
-        for _ in 1 .. rows * cols do
-            b.Add(δ r)
-        ImmA2D(rows, cols, b.MoveToImmutable())
+        ImmA2D(rows, cols, ImmArray.init (rows * cols) (fun _ -> δ r))
     let δImmA2D<'a when 'a: equality> (δ: CborReader -> 'a) (r: CborReader) = δArray(r, fun () -> δImmA2DFields(δ, r))
 
     let σChoice<'a, 'b>(w: CborWriter, c: Choice<'a, 'b>, σA: CborWriter * 'a -> unit, σB: CborWriter * 'b -> unit) =
