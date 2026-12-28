@@ -1,7 +1,6 @@
 namespace FSUtils
 
-/// An email address that a mail provider will accept as a recipient, trimmed and in lower case, so that
-/// the same address always compares equal.
+/// A valid email address, trimmed and in lower case, so that the same address always compares equal.
 [<Struct>]
 type Email private (address:string) =
     /// The whole address, in lower case
