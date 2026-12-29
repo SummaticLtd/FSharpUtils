@@ -5,11 +5,11 @@
     <OutputType>Library</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Version>0.15.1</Version>
+    <Version>0.16.1</Version>
     <PackageId>Summatic.FSUtils</PackageId>
     <Authors>Summatic</Authors>
     <Copyright>Copyright (c) 2026 Summatic</Copyright>
-    <Description>General-purpose F# utilities: an ImmutableArray module, an immutable 2D array, IEquatable/IComparable helpers, Result and ValueOption combinators, a UTC instant type, CBOR serialization combinators, composite disposables, signals, and a logging facade over a settable sink.</Description>
+    <Description>General-purpose F# utilities: an ImmutableArray module, an immutable 2D array, IEquatable/IComparable helpers, Result and ValueOption combinators, a UTC instant type, a validated email address type, CBOR serialization combinators, composite disposables, signals, and a logging facade over a settable sink.</Description>
     <PackageTags>fsharp;immutablearray;immutable;collections;cbor;disposable;signals;logging</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="EmailValidation" Version="1.4.0" />
     <PackageReference Include="FSharp.Core" Version="10.1.300" />
     <PackageReference Include="System.Formats.Cbor" Version="11.0.1" />
   </ItemGroup>
@@ -45,6 +46,7 @@
     <Compile Include="ImmArray.fs" />
     <Compile Include="Combinators.fs" />
     <Compile Include="Parse.fs" />
+    <Compile Include="Email.fs" />
     <Compile Include="Measure.fs" />
     <Compile Include="Numeric.fs" />
     <Compile Include="Compare.fs" />

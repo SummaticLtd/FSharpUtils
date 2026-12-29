@@ -14,6 +14,7 @@ Everything here is allocation-conscious, trimming-friendly and AOT-friendly: no 
 | `Result`, `ValueOption`, `Task`, `Async`, `Tuple` | The missing combinators, notably `Result.ofImmArrayMap` and `ValueOption.ofImmArrayMap`, which short-circuit. |
 | `Instant` | A struct UTC timestamp. Non-UTC input is rejected rather than silently reinterpreted. |
 | `Parse` | `voption`-returning, invariant-culture parsers for `int`, `int64`, `uint64`, `float`, `DateOnly`, `Guid`, `Uri` and `Complex`. |
+| `Email` | A struct holding a valid email address, trimmed and in lower case, so that the same address always compares equal. `TryCreate` returns a `Result`. |
 | `Dictionary`, `IDictionary`, `ImmutableDictionary`, `ConcurrentDictionary`, `Map` | `tryFind` returning `voption` (`Map.tryFindV`); `addOrReplace` for `Dictionary` and `tryRemove` for `ConcurrentDictionary`. |
 | `Json` | `Result`-returning `System.Text.Json` accessors that check the value kind instead of throwing; `tryFindProp` returns a `voption` for optional properties. |
 | `Cbor`, `Deflate` | `System.Formats.Cbor` combinators: `σX` writes an X, `δX` reads one, for primitives, `Guid`, `Instant`, options, collections, `ImmA2D`, `Choice` and `Result`. Readers skip trailing fields from newer writers, and `δTrailing` defaults fields older writers omitted. `Cbor.encodeCompressed` adds Deflate. |
@@ -33,7 +34,7 @@ Everything here is allocation-conscious, trimming-friendly and AOT-friendly: no 
 
 ## Requirements
 
-.NET 10. The library is built with F# nullable reference types enabled, but consumers need not enable them.
+.NET 10, with nullable reference types enabled (`<Nullable>enable</Nullable>`).
 
 ## Notes
 
