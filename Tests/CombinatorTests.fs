@@ -27,6 +27,9 @@ let CombinatorTestList =
         Test.Sync("ValueOption.ofImmArray requires every element", fun () ->
             Assert.Equal(ValueSome(ia [ 1; 2 ]), ValueOption.ofImmArray(ImmutableArray.Create(ValueSome 1, ValueSome 2)))
             Assert.Equal(ValueNone, ValueOption.ofImmArray(ImmutableArray.Create(ValueSome 1, ValueNone))))
+        Test.Sync("Task.sequential returns the results in order", fun () ->
+            let tasks = ia [ 1; 2; 3 ] |> ImmArray.map(fun x -> fun () -> System.Threading.Tasks.Task.FromResult(x * 2))
+            Assert.Equal(ia [ 2; 4; 6 ], (Task.sequential tasks).Result))
         Test.Sync("Tuple.map applies to every slot", fun () ->
             Assert.Equal((2, 4), Tuple.map2 ((*) 2) (1, 2))
             Assert.Equal((2, 4, 6, 8), Tuple.map4 ((*) 2) (1, 2, 3, 4)))

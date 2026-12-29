@@ -28,6 +28,8 @@ let ImmA2DTestList =
         Test.Sync("negative dimensions are rejected", fun () ->
             Assert.Throws((fun () -> ImmA2D.create -1 -1 0 |> ignore), "negative rows and columns")
             Assert.Throws((fun () -> ImmA2D.create 0 -1 0 |> ignore), "negative columns"))
+        Test.Sync("init is row-major", fun () ->
+            Assert.Equal(grid, ImmA2D.init 2 3 (fun r c -> r * 3 + c + 1)))
         Test.Sync("mapi sees row then column", fun () ->
             let indices = grid |> ImmA2D.mapi(fun r c _ -> (r, c))
             Assert.Equal((0, 2), indices.[0, 2])

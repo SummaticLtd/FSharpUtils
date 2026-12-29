@@ -10,12 +10,41 @@ let ImmArrayTestList =
     TestList("ImmArray", [
         Test.Sync("map preserves order and length", fun () ->
             Assert.Equal(ia [ 2; 4; 6 ], ia [ 1; 2; 3 ] |> ImmArray.map ((*) 2)))
+        Test.Sync("init calls the function once per index, in order", fun () ->
+            let calls = System.Collections.Generic.List<int>()
+            Assert.Equal(ia [ 0; 10; 20 ], ImmArray.init 3 (fun i -> calls.Add i; i * 10))
+            Assert.Equal(ia [ 0; 1; 2 ], calls.ToImmutableArray())
+            Assert.Equal(ia [], ImmArray.init 0 id))
+        Test.Sync("init rejects a negative count", fun () ->
+            Assert.Throws((fun () -> ImmArray.init -1 id |> ignore), "negative count"))
+        Test.Sync("mapi, indexed and rev keep every element", fun () ->
+            Assert.Equal(ia [ 5; 7; 9 ], ia [ 5; 6; 7 ] |> ImmArray.mapi (+))
+            Assert.Equal(ImmutableArray.Create(struct (0, 5), struct (1, 6)), ia [ 5; 6 ] |> ImmArray.indexed)
+            Assert.Equal(ia [ 3; 2; 1 ], ia [ 1; 2; 3 ] |> ImmArray.rev))
         Test.Sync("chooseV drops ValueNone", fun () ->
-            Assert.Equal(ia [ 2; 4 ], ia [ 1; 2; 3; 4 ] |> ImmArray.chooseV(fun x -> if x % 2 = 0 then ValueSome x else ValueNone)))
+            Assert.Equal(ia [ 2; 4 ], ia [ 1; 2; 3; 4 ] |> ImmArray.chooseV(fun x -> if x % 2 = 0 then ValueSome x else ValueNone))
+            Assert.Equal(ia [ 1; 2 ], ia [ 1; 2 ] |> ImmArray.chooseV ValueSome)
+            Assert.Equal(ia [], ia [ 1; 2 ] |> ImmArray.chooseV(fun _ -> ValueNone: int voption)))
+        Test.Sync("filter keeps some, all or none, in order", fun () ->
+            Assert.Equal(ia [ 2; 4 ], ia [ 1; 2; 3; 4 ] |> ImmArray.filter(fun x -> x % 2 = 0))
+            Assert.Equal(ia [ 1; 2 ], ia [ 1; 2 ] |> ImmArray.filter(fun _ -> true))
+            Assert.Equal(ia [], ia [ 1; 2 ] |> ImmArray.filter(fun _ -> false)))
+        Test.Sync("concat and collect join in order, skipping empties", fun () ->
+            Assert.Equal(ia [ 1; 2; 3 ], ImmArray.concat [| ia []; ia [ 1 ]; ia []; ia [ 2; 3 ] |])
+            Assert.Equal(ia [ 1; 2; 2; 3; 3; 3 ], ia [ 1; 0; 2; 3 ] |> ImmArray.collect(fun x -> ImmArray.create x x))
+            Assert.Equal(ia [], ia [] |> ImmArray.collect(fun x -> ia [ x ])))
+        Test.Sync("toArray returns an independent copy", fun () ->
+            let source = ia [ 1; 2; 3 ]
+            let copy = ImmArray.toArray source
+            copy.[0] <- 9
+            Assert.Equal(ia [ 1; 2; 3 ], source)
+            Assert.Equal(ia [ 9; 2; 3 ], copy.ToImmutableArray()))
         Test.Sync("partition splits on the predicate, keeping order", fun () ->
             let evens, odds = ia [ 1; 2; 3; 4; 5 ] |> ImmArray.partition(fun x -> x % 2 = 0)
             Assert.Equal(ia [ 2; 4 ], evens)
-            Assert.Equal(ia [ 1; 3; 5 ], odds))
+            Assert.Equal(ia [ 1; 3; 5 ], odds)
+            Assert.Equal((ia [ 1; 2 ], ia []), ia [ 1; 2 ] |> ImmArray.partition(fun _ -> true))
+            Assert.Equal((ia [], ia [ 1; 2 ]), ia [ 1; 2 ] |> ImmArray.partition(fun _ -> false)))
         Test.Sync("mapFold threads the state and returns it", fun () ->
             let mapped, total = ia [ 1; 2; 3 ] |> ImmArray.mapFold (fun acc x -> (acc + x, acc + x)) 0
             Assert.Equal(ia [ 1; 3; 6 ], mapped)
@@ -70,4 +99,6 @@ let ImmArrayTestList =
             let a, b = ref 1, ref 1
             Assert.Equal(2, (ImmutableArray.Create(a, b) |> ImmArray.distinctPhysical).Length)
             Assert.Equal(ia [ 1 ], ia [ 1; 1 ] |> ImmArray.distinct))
+        Test.Sync("distinctBy keeps the first of each key", fun () ->
+            Assert.Equal(ia [ 1; 2 ], ia [ 1; 3; 2; 4 ] |> ImmArray.distinctBy(fun x -> x % 2)))
     ])

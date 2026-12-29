@@ -4,6 +4,7 @@ open System
 open System.Collections.Immutable
 open System.Collections.Generic
 open System.Runtime.CompilerServices
+open System.Runtime.InteropServices
 
 [<AutoOpen>]
 module private Helpers =
@@ -97,8 +98,11 @@ type ImmA2D<'T when 'T: equality>(rows: int, cols: int, elements: ImmutableArray
 module ImmA2D =
     let empty<'T when 'T: equality> : ImmA2D<'T> = ImmA2D(0, 0, ImmArray.empty)
     let init<'T when 'T: equality> (rows: int) (cols: int) (f: int -> int -> 'T) : ImmA2D<'T> =
-        let elements = ImmArray.init (rows * cols) (fun i -> f(getRow(cols, i)) (getCol(cols, i)))
-        ImmA2D(rows, cols, elements)
+        let items = Array.zeroCreate<'T>(rows * cols)
+        for r = 0 to rows - 1 do
+            for c = 0 to cols - 1 do
+                items.[getInd(cols, r, c)] <- f r c
+        ImmA2D(rows, cols, ImmutableCollectionsMarshal.AsImmutableArray items)
     let create<'T when 'T: equality> (rows: int) (cols: int) (value: 'T) : ImmA2D<'T> =
         let elements = ImmArray.init (rows * cols) (fun _ -> value)
         ImmA2D(rows, cols, elements)
@@ -106,9 +110,13 @@ module ImmA2D =
         let elements = ImmArray.init (arr.Rows * arr.Cols) (fun i -> f arr.Elements.[i])
         ImmA2D(arr.Rows, arr.Cols, elements)
     let mapi<'T, 'U when 'T: equality and 'U: equality> (f: int -> int -> 'T -> 'U) (arr: ImmA2D<'T>) : ImmA2D<'U> =
-        let rows, cols = arr.Rows, arr.Cols
-        let elements = ImmArray.init (rows * cols) (fun i -> f(getRow(cols, i)) (getCol(cols, i)) arr.Elements.[i])
-        ImmA2D(arr.Rows, arr.Cols, elements)
+        let rows, cols, elements = arr.Rows, arr.Cols, arr.Elements
+        let items = Array.zeroCreate<'U>(rows * cols)
+        for r = 0 to rows - 1 do
+            for c = 0 to cols - 1 do
+                let i = getInd(cols, r, c)
+                items.[i] <- f r c elements.[i]
+        ImmA2D(rows, cols, ImmutableCollectionsMarshal.AsImmutableArray items)
     let iter<'T when 'T: equality> (action: 'T -> unit) (arr: ImmA2D<'T>) : unit =
         arr.Elements |> ImmArray.iter action
     let iteri<'T when 'T: equality> (action: int -> int -> 'T -> unit) (arr: ImmA2D<'T>) : unit =
